@@ -1,14 +1,11 @@
 package com.ficusflower.pomodoroasmr.features.stopwatch
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -18,7 +15,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ficusflower.pomodoroasmr.R
 import com.ficusflower.pomodoroasmr.domain.engines.StopwatchStatus
-import com.ficusflower.pomodoroasmr.features.pomodoro.PlaySessionImageFooter
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -34,7 +30,8 @@ fun StopwatchScreen(
         onStop = viewModel::onStopClicked,
         onConfirmSave = viewModel::onConfirmSave,
         onDiscardSave = viewModel::onDiscardSave,
-        onDismissDialog = viewModel::onDismissDialog
+        onDismissDialog = viewModel::onDismissDialog,
+        onAudioSelected = viewModel::onAudioSelected
     )
 }
 
@@ -46,7 +43,8 @@ fun StopwatchContent(
     onStop: () -> Unit,
     onConfirmSave: () -> Unit = {},
     onDiscardSave: () -> Unit = {},
-    onDismissDialog: () -> Unit = {}
+    onDismissDialog: () -> Unit = {},
+    onAudioSelected: (Int) -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -60,17 +58,22 @@ fun StopwatchContent(
                 .align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            StopWatchSessionImageHeader(modifier = Modifier)
-
-            Spacer(modifier = Modifier.height(56.dp))
-
             Text(
                 text = stringResource(id = R.string.stopwatch_text_label),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(top = 16.dp)
             )
 
-            Spacer(modifier = Modifier.height(56.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Выпадающий список выбора аудиотрека
+            AudioTrackDropdown(
+                selectedIndex = state.selectedAudioIndex,
+                enabled = state.isAudioSelectionEnabled,
+                onAudioSelected = onAudioSelected
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
 
             Text(
                 text = state.formattedTime,
@@ -78,7 +81,7 @@ fun StopwatchContent(
                 style = MaterialTheme.typography.bodyLarge
             )
 
-            Spacer(modifier = Modifier.height(56.dp))
+            Spacer(modifier = Modifier.height(48.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -94,10 +97,6 @@ fun StopwatchContent(
 
                 StopSessionButton(clicked = onStop)
             }
-
-            Spacer(modifier = Modifier.height(56.dp))
-
-            StopWatchSessionImageFooter(modifier = Modifier)
         }
 
         if (state.showSaveDialog) {
@@ -107,6 +106,60 @@ fun StopwatchContent(
                 onDiscard = onDiscardSave,
                 onDismissRequest = onDismissDialog
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AudioTrackDropdown(
+    selectedIndex: Int,
+    enabled: Boolean,
+    onAudioSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    // Названия треков по индексам из mapIndexToAudioMode
+    val audioNames = listOf(
+        "Без звука",                  // 0
+        "Сигнал завершения",          // 1
+        "Весенний лес",               // 2
+        "Шум воды",                   // 3
+        "Средневековая музыка 1",     // 4
+        "Средневековая музыка 2",     // 5
+        "Средневековая музыка 3",     // 6
+        "Средневековая музыка 4"      // 7
+    )
+
+    ExposedDropdownMenuBox(
+        expanded = expanded && enabled,
+        onExpandedChange = { if (enabled) expanded = !expanded },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = audioNames.getOrElse(selectedIndex) { "" },
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text("Фоновое аудио") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && enabled) },
+            modifier = Modifier.menuAnchor()
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded && enabled,
+            onDismissRequest = { expanded = false }
+        ) {
+            audioNames.forEachIndexed { index, name ->
+                DropdownMenuItem(
+                    text = { Text(text = name) },
+                    onClick = {
+                        onAudioSelected(index)
+                        expanded = false
+                    }
+                )
+            }
         }
     }
 }
@@ -193,22 +246,4 @@ private fun StopwatchContentPreview() {
             onStop = {}
         )
     }
-}
-
-@Composable
-fun StopWatchSessionImageHeader(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.play_session_footer),
-        contentDescription = null,
-        modifier = modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-fun StopWatchSessionImageFooter(modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.play_session_footer),
-        contentDescription = null,
-        modifier = modifier.fillMaxWidth()
-    )
 }

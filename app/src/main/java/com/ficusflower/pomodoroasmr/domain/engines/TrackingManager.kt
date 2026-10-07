@@ -17,7 +17,9 @@ class TrackingManager(
     private val _currentMode = MutableStateFlow(AppMode.POMODORO)
     val currentMode = _currentMode.asStateFlow()
 
-    var stopwatchAudioMode: AudioMode = AudioMode.SessionEndAlert
+    // Реактивное хранилище аудиорежима для секундомера (по умолчанию Silence)
+    private val _stopwatchAudioMode = MutableStateFlow<AudioMode>(AudioMode.Silence)
+    val stopwatchAudioMode: StateFlow<AudioMode> = _stopwatchAudioMode.asStateFlow()
 
     val activeState: Flow<UnifiedTrackingState> = currentMode.flatMapLatest { mode ->
         when (mode) {
@@ -33,7 +35,10 @@ class TrackingManager(
                     audioMode = getAudioModeForPeriod(pState.period)
                 )
             }
-            AppMode.STOPWATCH -> stopwatchEngine.state.map { sState ->
+            AppMode.STOPWATCH -> combine(
+                stopwatchEngine.state,
+                _stopwatchAudioMode
+            ) { sState, audioMode ->
                 UnifiedTrackingState(
                     title = R.string.stopwatch_text_label,
                     formattedTime = formatMillisToTime(sState.elapsedMillis),
@@ -42,7 +47,7 @@ class TrackingManager(
                         StopwatchStatus.PAUSED -> UnifiedStatus.PAUSED
                         StopwatchStatus.IDLE -> UnifiedStatus.IDLE
                     },
-                    audioMode = stopwatchAudioMode
+                    audioMode = audioMode
                 )
             }
             AppMode.TIMER -> emptyFlow()
@@ -70,6 +75,11 @@ class TrackingManager(
         }
     }
 
+    // Установка аудиорежима для секундомера
+    fun setStopwatchAudioMode(audioMode: AudioMode) {
+        _stopwatchAudioMode.value = audioMode
+    }
+
     fun startCurrent() {
         when (_currentMode.value) {
             AppMode.POMODORO -> pomodoroEngine.start(pomodoroEngine.currentConfig)
@@ -89,7 +99,15 @@ class TrackingManager(
     fun stopCurrent() {
         when (_currentMode.value) {
             AppMode.POMODORO -> pomodoroEngine.stop()
-            AppMode.STOPWATCH -> stopwatchEngine.stopAndSave()
+            AppMode.STOPWATCH -> stopwatchEngine.stop()
+            AppMode.TIMER -> {}
+        }
+    }
+
+    fun resetCurrent() {
+        when (_currentMode.value) {
+            AppMode.POMODORO -> pomodoroEngine.stop()
+            AppMode.STOPWATCH -> stopwatchEngine.stop()
             AppMode.TIMER -> {}
         }
     }

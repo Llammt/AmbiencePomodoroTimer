@@ -38,15 +38,8 @@ class StopwatchEngine(
         }
     }
 
-    fun stopAndSave() {
+    fun stop() {
         timerJob?.cancel()
-        val totalElapsed = _state.value.elapsedMillis
-
-        if (totalElapsed > 0) {
-            scope.launch {
-                saveSession(totalElapsed)
-            }
-        }
 
         _state.value = StopwatchEngineState(
             status = StopwatchStatus.IDLE,
@@ -54,7 +47,7 @@ class StopwatchEngine(
         )
     }
 
-    private suspend fun saveSession(durationMillis: Long) {
+    suspend fun saveSession(durationMillis: Long) {
         val record = Session(
             date = LocalDate.now().toString(),
             workDuration = durationMillis
