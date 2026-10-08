@@ -13,6 +13,7 @@ import com.ficusflower.pomodoroasmr.domain.engines.UnifiedEffect
 import com.ficusflower.pomodoroasmr.domain.engines.UnifiedStatus
 import com.ficusflower.pomodoroasmr.infrastructure.audio.AudioPlayer
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.dropWhile
 import org.koin.android.ext.android.inject
 
 class TimeTrackingService : Service() {

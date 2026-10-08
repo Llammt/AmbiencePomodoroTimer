@@ -1,11 +1,15 @@
 package com.ficusflower.pomodoroasmr.features.stopwatch
 
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ficusflower.pomodoroasmr.domain.audio.mapIndexToAudioMode
 import com.ficusflower.pomodoroasmr.domain.engines.AppMode
 import com.ficusflower.pomodoroasmr.domain.engines.StopwatchStatus
 import com.ficusflower.pomodoroasmr.domain.engines.TrackingManager
+import com.ficusflower.pomodoroasmr.infrastructure.service.TimeTrackingService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +18,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class StopwatchViewModel(
-    private val trackingManager: TrackingManager
+    private val trackingManager: TrackingManager,
+    private val context: Context
 ) : ViewModel() {
 
     private val stopwatchEngine = trackingManager.stopwatchEngine
@@ -49,13 +54,16 @@ class StopwatchViewModel(
         val audioMode = mapIndexToAudioMode(_selectedAudioIndex.value)
         trackingManager.setStopwatchAudioMode(audioMode)
         trackingManager.startCurrent()
+        sendCommand(TimeTrackingService.ACTION_START)
     }
 
     fun onPause() {
         trackingManager.pauseCurrent()
+        sendCommand(TimeTrackingService.ACTION_PAUSE)
     }
 
     fun onStopClicked() {
+        sendCommand(TimeTrackingService.ACTION_STOP)
         _showSaveDialog.value = true
     }
 
@@ -96,6 +104,13 @@ class StopwatchViewModel(
         } else {
             String.format("%02d:%02d", minutes, seconds)
         }
+    }
+
+    private fun sendCommand(action: String) {
+        val intent = Intent(context, TimeTrackingService::class.java).apply {
+            this.action = action
+        }
+        ContextCompat.startForegroundService(context, intent)
     }
 }
 

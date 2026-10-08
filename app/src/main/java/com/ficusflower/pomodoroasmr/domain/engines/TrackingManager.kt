@@ -1,5 +1,6 @@
 package com.ficusflower.pomodoroasmr.domain.engines
 
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.ficusflower.pomodoroasmr.domain.audio.AudioMode
@@ -78,6 +79,7 @@ class TrackingManager(
     // Установка аудиорежима для секундомера
     fun setStopwatchAudioMode(audioMode: AudioMode) {
         _stopwatchAudioMode.value = audioMode
+        Log.d("Stopwatch audiomode: ", audioMode.toString())
     }
 
     fun startCurrent() {
