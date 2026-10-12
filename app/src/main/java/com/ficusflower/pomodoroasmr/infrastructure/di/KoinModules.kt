@@ -37,6 +37,6 @@ val appModule = module {
     single { TrackingManager(pomodoroEngine = get(), stopwatchEngine = get()) }
 
     viewModelOf(::StatsViewModel)
-    viewModel { PomodoroViewModel(pomodoroEngine = get(), context = androidContext()) }
+    viewModel { PomodoroViewModel(trackingManager = get(), context = androidContext()) }
     viewModel { StopwatchViewModel(trackingManager = get(), context = androidContext()) }
 }

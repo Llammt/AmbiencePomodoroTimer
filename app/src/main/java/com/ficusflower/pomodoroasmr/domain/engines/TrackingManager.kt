@@ -18,7 +18,6 @@ class TrackingManager(
     private val _currentMode = MutableStateFlow(AppMode.POMODORO)
     val currentMode = _currentMode.asStateFlow()
 
-    // Реактивное хранилище аудиорежима для секундомера (по умолчанию Silence)
     private val _stopwatchAudioMode = MutableStateFlow<AudioMode>(AudioMode.Silence)
     val stopwatchAudioMode: StateFlow<AudioMode> = _stopwatchAudioMode.asStateFlow()
 
@@ -74,12 +73,14 @@ class TrackingManager(
             stopCurrent()
             _currentMode.value = mode
         }
+
+        if (mode == AppMode.POMODORO) {
+            pomodoroEngine.resetWorkDuration()
+        }
     }
 
-    // Установка аудиорежима для секундомера
     fun setStopwatchAudioMode(audioMode: AudioMode) {
         _stopwatchAudioMode.value = audioMode
-        Log.d("Stopwatch audiomode: ", audioMode.toString())
     }
 
     fun startCurrent() {

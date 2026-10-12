@@ -5,10 +5,12 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ficusflower.pomodoroasmr.domain.engines.AppMode
 import com.ficusflower.pomodoroasmr.domain.engines.PomodoroConfig
 import com.ficusflower.pomodoroasmr.domain.engines.PomodoroEngine
 import com.ficusflower.pomodoroasmr.domain.engines.PomodoroEngineState
 import com.ficusflower.pomodoroasmr.domain.engines.PomodoroStatus
+import com.ficusflower.pomodoroasmr.domain.engines.TrackingManager
 import com.ficusflower.pomodoroasmr.infrastructure.service.TimeTrackingService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,9 +21,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class PomodoroViewModel(
-    val pomodoroEngine: PomodoroEngine,
+    private val trackingManager: TrackingManager,
     private val context: Context
 ) : ViewModel() {
+
+    val pomodoroEngine = trackingManager.pomodoroEngine
     private val _showSaveDialog = MutableStateFlow(false)
     val showSaveDialog: StateFlow<Boolean> = _showSaveDialog.asStateFlow()
 
@@ -33,11 +37,13 @@ class PomodoroViewModel(
         )
 
     fun startTimer(config: PomodoroConfig) {
+        trackingManager.setMode(AppMode.POMODORO)
         pomodoroEngine.currentConfig = config
         sendCommand(TimeTrackingService.ACTION_START)
     }
 
     fun resumeTimer() {
+        trackingManager.setMode(AppMode.POMODORO)
         sendCommand(TimeTrackingService.ACTION_START)
     }
 

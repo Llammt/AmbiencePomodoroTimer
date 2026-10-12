@@ -58,6 +58,7 @@ class PomodoroEngine(
     fun stop() {
         timerJob?.cancel()
         if (currentPeriod is PomodoroPeriod.Work) updateWorkDuration()
+
         currentPeriod = PomodoroPeriod.Work(currentConfig.workDurationMillis)
 
         _state.value = PomodoroEngineState(

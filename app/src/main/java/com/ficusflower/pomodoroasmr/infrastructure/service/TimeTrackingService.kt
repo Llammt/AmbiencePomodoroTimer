@@ -68,6 +68,7 @@ class TimeTrackingService : Service() {
                         audioPlayer.pause()
                     }
                     UnifiedStatus.IDLE -> {
+                        audioPlayer.stop()
                         stopTracking()
                     }
                 }
