@@ -1,11 +1,14 @@
 package com.ficusflower.pomodoroasmr.features.stopwatch
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.motionEventSpy
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -97,6 +100,7 @@ fun StopwatchContent(
 
                 StopSessionButton(clicked = onStop)
             }
+            StopwatchImageFooter(modifier = Modifier)
         }
 
         if (state.showSaveDialog) {
@@ -246,4 +250,22 @@ private fun StopwatchContentPreview() {
             onStop = {}
         )
     }
+}
+
+@Composable
+fun StopwatchImageFooter(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.stopwatch_footer),
+        contentDescription = null,
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+fun StopwatchImageHeader(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.stopwatch_header),
+        contentDescription = null,
+        modifier = modifier.fillMaxWidth()
+    )
 }
