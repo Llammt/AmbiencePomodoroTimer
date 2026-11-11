@@ -1,29 +1,32 @@
 package com.ficusflower.pomodoroasmr.features.pomodoro
+
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ficusflower.pomodoroasmr.R
 import com.ficusflower.pomodoroasmr.domain.audio.AudioMode
-import com.ficusflower.pomodoroasmr.domain.engines.PomodoroConfig
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import com.ficusflower.pomodoroasmr.domain.audio.mapIndexToAudioMode
+import com.ficusflower.pomodoroasmr.domain.engines.PomodoroConfig
 
 @Composable
 fun PomodoroSettingsScreen(
@@ -37,11 +40,13 @@ fun PomodoroSettingsScreen(
     var shortBreakAudioMode by remember { mutableStateOf<AudioMode>(AudioMode.SessionEndAlert) }
     var longBreakAudioMode by remember { mutableStateOf<AudioMode>(AudioMode.SessionEndAlert) }
 
+    val scrollState = rememberScrollState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(scrollState)
             .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         SessionSettingsImageHeader(modifier = Modifier)
@@ -87,9 +92,11 @@ fun PomodoroSettingsScreen(
                 .fillMaxWidth()
                 .height(56.dp)
         ) {
-            Text(text = stringResource(R.string.play_session_button_label),
+            Text(
+                text = stringResource(R.string.play_session_button_label),
                 style = MaterialTheme.typography.labelMedium,
-                fontSize = 28.sp)
+                fontSize = 28.sp
+            )
         }
     }
 }
@@ -107,7 +114,8 @@ fun TimeSettingRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label,
+        Text(
+            text = label,
             style = MaterialTheme.typography.bodyLarge
         )
 
@@ -132,11 +140,12 @@ fun TimeSettingRow(
 @Composable
 fun SessionSettingsImageHeader(modifier: Modifier = Modifier) {
     Image(
-        painter = painterResource(R.drawable.session_settings_header ),
+        painter = painterResource(R.drawable.session_settings_header),
         contentDescription = null,
         modifier = modifier.fillMaxWidth()
     )
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SoundSelectionDropdown(
@@ -148,7 +157,7 @@ fun SoundSelectionDropdown(
     val baseOptions = stringArrayResource(R.array.ambient_sound_list)
     val defaultCustomName = stringResource(R.string.custom_filename_text_label)
 
-    var customSoundName by remember { mutableStateOf<String?>(null) } //TODO: move to ViewModel
+    var customSoundName by remember { mutableStateOf<String?>(null) }
 
     val options = remember(customSoundName) {
         val list = baseOptions.toMutableList()
@@ -259,6 +268,7 @@ fun SoundSelectionDropdown(
         }
     }
 }
+
 private fun getFileNameFromUri(context: android.content.Context, uri: Uri): String? {
     var result: String? = null
     if (uri.scheme == "content") {
