@@ -5,7 +5,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ficusflower.pomodoroasmr.domain.audio.mapIndexToAudioMode
+import com.ficusflower.pomodoroasmr.domain.audio.AudioMode
 import com.ficusflower.pomodoroasmr.domain.engines.AppMode
 import com.ficusflower.pomodoroasmr.domain.engines.StopwatchStatus
 import com.ficusflower.pomodoroasmr.domain.engines.TrackingManager
@@ -25,13 +25,13 @@ class StopwatchViewModel(
     private val stopwatchEngine = trackingManager.stopwatchEngine
 
     private val _showSaveDialog = MutableStateFlow(false)
-    private val _selectedAudioIndex = MutableStateFlow(0)
+    private val _currentAudioMode = MutableStateFlow<AudioMode>(AudioMode.SessionEndAlert)
 
     val uiState: StateFlow<StopwatchUiState> = combine(
         stopwatchEngine.state,
         _showSaveDialog,
-        _selectedAudioIndex
-    ) { engineState, showDialog, audioIndex ->
+        _currentAudioMode
+    ) { engineState, showDialog, audioMode ->
         val canSelectAudio = engineState.status == StopwatchStatus.IDLE ||
                 engineState.status == StopwatchStatus.PAUSED
 
@@ -40,7 +40,7 @@ class StopwatchViewModel(
             elapsedMillis = engineState.elapsedMillis,
             formattedTime = formatMillisToTime(engineState.elapsedMillis),
             showSaveDialog = showDialog,
-            selectedAudioIndex = audioIndex,
+            currentAudioMode = audioMode,
             isAudioSelectionEnabled = canSelectAudio
         )
     }.stateIn(
@@ -51,8 +51,7 @@ class StopwatchViewModel(
 
     fun onStart() {
         trackingManager.setMode(AppMode.STOPWATCH)
-        val audioMode = mapIndexToAudioMode(_selectedAudioIndex.value)
-        trackingManager.setStopwatchAudioMode(audioMode)
+        trackingManager.setStopwatchAudioMode(_currentAudioMode.value)
         trackingManager.startCurrent()
         sendCommand(TimeTrackingService.ACTION_START)
     }
@@ -63,7 +62,8 @@ class StopwatchViewModel(
     }
 
     fun onStopClicked() {
-        sendCommand(TimeTrackingService.ACTION_STOP)
+        trackingManager.pauseCurrent()
+        sendCommand(TimeTrackingService.ACTION_PAUSE)
         _showSaveDialog.value = true
     }
 
@@ -71,8 +71,11 @@ class StopwatchViewModel(
         val durationToSave = stopwatchEngine.state.value.elapsedMillis
 
         viewModelScope.launch {
-            stopwatchEngine.saveSession(durationToSave)
+            if (durationToSave > 0L) {
+                stopwatchEngine.saveSession(durationToSave)
+            }
             trackingManager.stopCurrent()
+            sendCommand(TimeTrackingService.ACTION_STOP)
         }
 
         _showSaveDialog.value = false
@@ -80,6 +83,7 @@ class StopwatchViewModel(
 
     fun onDiscardSave() {
         trackingManager.stopCurrent()
+        sendCommand(TimeTrackingService.ACTION_STOP)
         _showSaveDialog.value = false
     }
 
@@ -87,9 +91,8 @@ class StopwatchViewModel(
         _showSaveDialog.value = false
     }
 
-    fun onAudioSelected(index: Int) {
-        _selectedAudioIndex.value = index
-        val audioMode = mapIndexToAudioMode(index)
+    fun onAudioSelected(audioMode: AudioMode) {
+        _currentAudioMode.value = audioMode
         trackingManager.setStopwatchAudioMode(audioMode)
     }
 
@@ -119,6 +122,6 @@ data class StopwatchUiState(
     val elapsedMillis: Long = 0L,
     val formattedTime: String = "00:00",
     val showSaveDialog: Boolean = false,
-    val selectedAudioIndex: Int = 0,
+    val currentAudioMode: AudioMode = AudioMode.SessionEndAlert,
     val isAudioSelectionEnabled: Boolean = true
 )
