@@ -1,39 +1,53 @@
 package com.ficusflower.pomodoroasmr.domain.engines
 
+import com.ficusflower.pomodoroasmr.MainDispatcherRule
+import com.ficusflower.pomodoroasmr.R
 import com.ficusflower.pomodoroasmr.domain.repository.FakeSessionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
-import org.junit.Assert.assertEquals
 import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PomodoroEngineTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
     private lateinit var fakeRepository: FakeSessionRepository
     private lateinit var engine: PomodoroEngine
-    private val testDispatcher = StandardTestDispatcher()
-    private val testScope = CoroutineScope(testDispatcher)
 
     @Before
     fun setUp() {
         fakeRepository = FakeSessionRepository()
         engine = PomodoroEngine(
             repository = fakeRepository,
-            scope = testScope
+            scope = CoroutineScope(mainDispatcherRule.testDispatcher)
         )
     }
 
+    @After
+    fun tearDown() {
+        if (::engine.isInitialized) {
+            engine.stop()
+        }
+    }
+
     @Test
-    fun `initial state should be IDLE`() = runTest {
+    fun `initial state should be IDLE`() = runTest(mainDispatcherRule.testDispatcher) {
         val initialState = engine.state.value
         assertEquals(PomodoroStatus.IDLE, initialState.status)
     }
 
     @Test
-    fun `startTimer should change status to RUNNING and set initial time`() = runTest(testDispatcher) {
+    fun `startTimer should change status to RUNNING and set initial time`() = runTest(mainDispatcherRule.testDispatcher) {
         val config = PomodoroConfig(workDurationMillis = 10000L)
         engine.start(config)
 
@@ -45,7 +59,7 @@ class PomodoroEngineTest {
     }
 
     @Test
-    fun `pauseTimer should change status to PAUSED`() = runTest(testDispatcher) {
+    fun `pauseTimer should change status to PAUSED`() = runTest(mainDispatcherRule.testDispatcher) {
         engine.start(PomodoroConfig())
 
         engine.pause()
@@ -56,7 +70,7 @@ class PomodoroEngineTest {
     }
 
     @Test
-    fun `stopTimer should reset state and set initial time`() = runTest(testDispatcher) {
+    fun `stopTimer should reset state and set initial time`() = runTest(mainDispatcherRule.testDispatcher) {
         engine.start(PomodoroConfig())
         engine.stop()
         val state = engine.state.value
@@ -64,9 +78,8 @@ class PomodoroEngineTest {
         assertEquals(25 * 60 * 1000L, state.millisLeft)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `timer finishing naturally should update buffer and change period`() = runTest(testDispatcher) {
+    fun `timer finishing naturally should update buffer and change period`() = runTest(mainDispatcherRule.testDispatcher) {
         val config = PomodoroConfig(workDurationMillis = 25 * 60 * 1000L, shortBreakDurationMillis = 5 * 60 * 1000L)
         engine.start(config)
 
@@ -75,27 +88,26 @@ class PomodoroEngineTest {
 
         val state = engine.state.value
         val workDuration = engine.pendingWorkDuration.value
-        val pomodoroPeriod = state.period.label
 
-        assertEquals("Short Break", pomodoroPeriod)
+        assertTrue(state.period is PomodoroPeriod.ShortBreak)
+        assertEquals(R.string.short_break_state_text_label, state.period.label)
         assertEquals(4 * 60 * 1000L, state.millisLeft)
         assertEquals(25 * 60 * 1000L, workDuration)
-        assertEquals(engine.cycleCount, 1)
+        assertEquals(1, engine.cycleCount)
 
         engine.stop()
     }
 
     @Test
-    fun `stopTimer after 0 minutes should save 0 to work duration`() = runTest(testDispatcher) {
+    fun `stopTimer after 0 minutes should save 0 to work duration`() = runTest(mainDispatcherRule.testDispatcher) {
         engine.start(PomodoroConfig())
         engine.stop()
         val workDuration = engine.pendingWorkDuration.value
         assertEquals(0L, workDuration)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `stopTimer after 10 minutes should save 10 minutes to buffer`() = runTest(testDispatcher) {
+    fun `stopTimer after 10 minutes should save 10 minutes to buffer`() = runTest(mainDispatcherRule.testDispatcher) {
         val config = PomodoroConfig(workDurationMillis = 25 * 60 * 1000L)
         engine.start(config)
         advanceTimeBy(10 * 60 * 1000L)
@@ -106,9 +118,8 @@ class PomodoroEngineTest {
         assertEquals(10 * 60 * 1000L, workDuration)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `break period shouldn't save to work duration`() = runTest(testDispatcher) {
+    fun `break period shouldn't save to work duration`() = runTest(mainDispatcherRule.testDispatcher) {
         val config = PomodoroConfig(workDurationMillis = 25 * 60 * 1000L, shortBreakDurationMillis = 5 * 60 * 1000L)
         engine.start(config)
 
@@ -121,9 +132,8 @@ class PomodoroEngineTest {
         assertEquals(31 * 60 * 1000L, workDuration)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `work duration should accumulate`() = runTest(testDispatcher) {
+    fun `work duration should accumulate`() = runTest(mainDispatcherRule.testDispatcher) {
         val config = PomodoroConfig(workDurationMillis = 25 * 60 * 1000L)
         engine.start(config)
 
@@ -141,9 +151,8 @@ class PomodoroEngineTest {
         assertEquals(15 * 60 * 1000L, workDuration)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `work duration should reset correctly`() = runTest(testDispatcher) {
+    fun `work duration should reset correctly`() = runTest(mainDispatcherRule.testDispatcher) {
         val config = PomodoroConfig(workDurationMillis = 25 * 60 * 1000L)
         engine.start(config)
 

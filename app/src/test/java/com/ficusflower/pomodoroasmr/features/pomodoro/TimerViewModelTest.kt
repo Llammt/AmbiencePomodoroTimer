@@ -4,11 +4,12 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.ficusflower.pomodoroasmr.MainDispatcherRule
-import com.ficusflower.pomodoroasmr.domain.repository.FakeSessionRepository
 import com.ficusflower.pomodoroasmr.domain.engines.PomodoroConfig
 import com.ficusflower.pomodoroasmr.domain.engines.PomodoroEngine
 import com.ficusflower.pomodoroasmr.domain.engines.PomodoroStatus
-import com.ficusflower.pomodoroasmr.infrastructure.audio.AudioPlayer
+import com.ficusflower.pomodoroasmr.domain.engines.StopwatchEngine
+import com.ficusflower.pomodoroasmr.domain.engines.TrackingManager
+import com.ficusflower.pomodoroasmr.domain.repository.FakeSessionRepository
 import com.ficusflower.pomodoroasmr.infrastructure.service.TimeTrackingService
 import io.mockk.clearAllMocks
 import io.mockk.every
@@ -17,6 +18,7 @@ import io.mockk.mockkConstructor
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -24,33 +26,58 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.AfterClass
+import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
-import org.junit.Assert.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimerViewModelTest {
+
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun setUpClass() {
+            mockkStatic(ContextCompat::class)
+            mockkConstructor(Intent::class)
+        }
+
+        @JvmStatic
+        @AfterClass
+        fun tearDownClass() {
+            unmockkAll()
+        }
+    }
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var pomodoroEngine: PomodoroEngine
+    private lateinit var stopwatchEngine: StopwatchEngine
+    private lateinit var trackingManager: TrackingManager
     private val context: Context = mockk(relaxed = true)
-    private val audioPlayer: AudioPlayer = mockk(relaxed = true)
     private lateinit var viewModel: PomodoroViewModel
     private lateinit var fakeRepository: FakeSessionRepository
 
     @Before
     fun setUp() {
+        clearAllMocks()
+
         fakeRepository = FakeSessionRepository()
         pomodoroEngine = PomodoroEngine(
             repository = fakeRepository,
-            scope = kotlinx.coroutines.CoroutineScope(mainDispatcherRule.testDispatcher)
+            scope = CoroutineScope(mainDispatcherRule.testDispatcher)
         )
-
-        mockkStatic(ContextCompat::class)
-        mockkConstructor(Intent::class)
+        stopwatchEngine = StopwatchEngine(
+            repository = fakeRepository,
+            scope = CoroutineScope(mainDispatcherRule.testDispatcher)
+        )
+        trackingManager = TrackingManager(
+            pomodoroEngine = pomodoroEngine,
+            stopwatchEngine = stopwatchEngine
+        )
 
         var capturedAction: String? = null
 
@@ -61,7 +88,7 @@ class TimerViewModelTest {
 
         every { ContextCompat.startForegroundService(any(), any()) } answers {
             when (capturedAction) {
-                TimeTrackingService.ACTION_START -> pomodoroEngine.start(PomodoroConfig())
+                TimeTrackingService.ACTION_START -> pomodoroEngine.start(pomodoroEngine.currentConfig)
                 TimeTrackingService.ACTION_PAUSE -> pomodoroEngine.pause()
                 TimeTrackingService.ACTION_STOP -> pomodoroEngine.stop()
             }
@@ -69,7 +96,7 @@ class TimerViewModelTest {
         }
 
         viewModel = PomodoroViewModel(
-            pomodoroEngine = pomodoroEngine,
+            trackingManager = trackingManager,
             context = context
         )
     }
@@ -79,12 +106,12 @@ class TimerViewModelTest {
         if (::pomodoroEngine.isInitialized) {
             pomodoroEngine.stop()
         }
-        clearAllMocks()
-        unmockkAll()
     }
 
     @Test
     fun `state reflects engine state`() = runTest(mainDispatcherRule.testDispatcher) {
+        backgroundScope.launch { viewModel.state.collect {} }
+
         val stateBeforeStartTimer = viewModel.state.value
 
         val config = PomodoroConfig()
@@ -122,7 +149,7 @@ class TimerViewModelTest {
     }
 
     @Test
-    fun `resumeTimer when already running does nothing`() = runTest {
+    fun `resumeTimer when already running does nothing`() = runTest(mainDispatcherRule.testDispatcher) {
         backgroundScope.launch { viewModel.state.collect {} }
 
         val config = PomodoroConfig()
@@ -206,6 +233,7 @@ class TimerViewModelTest {
         viewModel.stopTimer()
 
         viewModel.onSaveWorkTime()
+        runCurrent()
 
         val actualShowDialog = viewModel.showSaveDialog.value
 
@@ -240,6 +268,7 @@ class TimerViewModelTest {
         viewModel.stopTimer()
 
         viewModel.onSaveWorkTime()
+        runCurrent()
 
         val totalFlow = fakeRepository.getTotalWorkDuration()
         val total = totalFlow.first()
