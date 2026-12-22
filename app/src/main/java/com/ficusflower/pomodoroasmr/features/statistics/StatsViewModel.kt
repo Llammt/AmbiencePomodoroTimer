@@ -101,7 +101,7 @@ class StatsViewModel(private val repository: SessionRepository) : ViewModel() {
             val dayIndex = sessionDate.dayOfWeek.value - 1
 
             if (dayIndex in 0..6) {
-                val minutes = session.workDuration / 60
+                val minutes = session.workDuration / 60000
                 result[dayIndex] += minutes.toInt()
             }
         }
