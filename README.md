@@ -6,7 +6,7 @@
 
 * **🍅 Pomodoro Timer** — Fully functional and optimized for deep focus cycles. *(Implemented)*
 * **📊 Statistics & History** — Track your daily progress and monitor your total focus time with local database storage. *(Implemented)*
-* **🎧 Atmospheric Ambient Sounds** — Immersive background audio to boost concentration and mask distractions. *(Coming Soon / High Priority)*
+* **🎧 Atmospheric Ambient Sounds** — Immersive background audio to boost concentration and mask distractions. *(Implemented)*
 * **📝 Task Tracker** — Manage your daily to-dos right inside the app. *(Planned)*
 * **⏱️ Standard Timer & Stopwatch** — Versatile time-tracking tools for any workflow. *(Planned)*
 
